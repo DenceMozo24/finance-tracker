@@ -450,9 +450,14 @@ const fmtMoney = (centavos, sym) => {
   const abs = (Math.abs(centavos) / 100).toLocaleString('en-PH', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
   return `${centavos < 0 ? '-' : ''}${s}${abs}`;
 };
-const currentPeriod = () => new Date().toISOString().slice(0, 7); // YYYY-MM
-const todayStr = () => new Date().toISOString().slice(0, 10);
-
+const currentPeriod = () => {
+  const d = new Date();
+  return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}`;
+};
+const todayStr = () => {
+  const d = new Date();
+  return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+};
 /* ---------- 2. IndexedDB Storage ---------- */
 const DB_NAME = 'PesoFlowDB';
 const DB_VERSION = 1;
