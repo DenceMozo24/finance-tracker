@@ -8,6 +8,7 @@
   <meta name="theme-color" content="#10b981" />
   <meta name="apple-mobile-web-app-capable" content="yes" />
   <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.4/dist/chart.umd.min.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
   <style>
     :root {
       --bg: #f4f7f6;
@@ -474,7 +475,37 @@ async function loadState() {
     req.onerror = () => resolve(null);
   });
 }
-async function saveState() {
+/* ---------- Supabase Cloud Sync ---------- */
+const SUPABASE_URL = 'https://dkpeqjjhoyfdfdbsecwm.supabase.co';
+const SUPABASE_KEY = 'sb_publishable_1h90HFqMLt5rKG_cVGaN6g_czdA8gCZ';
+const SYNC_ID = 'my-pesoflow-main'; // You can change this to any private word/code
+const sb = (typeof supabase !== 'undefined') ? supabase.createClient(SUPABASE_URL, SUPABASE_KEY) : null;
+
+async function pullFromCloud() {
+  if (!sb || !navigator.onLine) return;
+  try {
+    const { data, error } = await sb
+      .from('pesoflow_sync')
+      .select('data')
+      .eq('id', SYNC_ID)
+      .maybeSingle();
+
+    if (error) {
+      console.warn('Supabase pull error:', error.message);
+      return;
+    }
+    if (data && data.data) {
+      state = data.data;
+      await saveStateLocalOnly();
+      render();
+      console.log('PesoFlow synced from cloud.');
+    }
+  } catch (err) {
+    console.warn('Cloud pull skipped:', err);
+  }
+}
+
+async function saveStateLocalOnly() {
   const db = await openDB();
   return new Promise((resolve, reject) => {
     const tx = db.transaction(STORE, 'readwrite');
@@ -483,6 +514,27 @@ async function saveState() {
     tx.onerror = () => reject(tx.error);
   });
 }
+
+async function saveState() {
+  await saveStateLocalOnly();
+  if (!sb || !navigator.onLine) return;
+  try {
+    const { error } = await sb
+      .from('pesoflow_sync')
+      .upsert({
+        id: SYNC_ID,
+        data: state,
+        updated_at: new Date().toISOString()
+      });
+    if (error) console.warn('Supabase push error:', error.message);
+    else console.log('PesoFlow saved to cloud.');
+  } catch (err) {
+    console.warn('Cloud push skipped:', err);
+  }
+}
+
+window.addEventListener('load', pullFromCloud);
+window.addEventListener('online', pullFromCloud);
 
 function getDefaultState() {
   const d = (offsetDays) => {
