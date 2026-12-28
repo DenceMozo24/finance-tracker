@@ -1,4 +1,6 @@
-<!DOCTYPE html>
+import os
+
+html_content = '''<!DOCTYPE html>
 <html lang="en">
 <head>
   <meta charset="UTF-8" />
@@ -400,10 +402,10 @@
   </div>
 </div>
 
-<!-- ADD GOAL MODAL -->
+<!-- ADD / EDIT GOAL MODAL -->
 <div class="modal-backdrop" id="modalGoal">
   <div class="modal">
-    <h3>New Big Goal</h3>
+    <h3 id="modalGoalTitle">New Big Goal</h3>
     <div class="field"><label>Goal Name</label><input type="text" id="goalName" placeholder="e.g. Emergency Fund" /></div>
     <div class="field"><label>Saved So Far (<span class="cur-sym">₱</span>)</label><input type="number" id="goalCurrent" step="0.01" min="0" value="0" /></div>
     <div class="field"><label>Target Amount (<span class="cur-sym">₱</span>)</label><input type="number" id="goalTarget" step="0.01" min="1" placeholder="e.g. 25000" /></div>
@@ -564,6 +566,7 @@ function getDefaultState() {
 
 let state = getDefaultState();
 let charts = {};
+let editingGoalId = null;
 
 /* ---------- 3. Idempotent Recurring Auto-Logger ---------- */
 async function processRecurring() {
@@ -684,7 +687,8 @@ function render() {
           <strong>${g.name}</strong>
           <span>
             <span class="money">${fmtMoney(g.currentCentavos)} / ${fmtMoney(g.targetCentavos)}</span>
-            <button class="del-btn" onclick="deleteGoal('${g.id}')">✕</button>
+            <button class="del-btn" onclick="editGoal('${g.id}')" title="Edit">✎</button>
+            <button class="del-btn" onclick="deleteGoal('${g.id}')" title="Delete">✕</button>
           </span>
         </div>
         <div class="progress-bar"><div class="progress-fill" style="width:${gp}%"></div></div>
@@ -801,6 +805,16 @@ window.deleteGoal = async (id) => {
   state.goals = state.goals.filter((g) => g.id !== id);
   await saveState(); render();
 };
+window.editGoal = (id) => {
+  const g = state.goals.find((x) => x.id === id);
+  if (!g) return;
+  editingGoalId = id;
+  document.getElementById('modalGoalTitle').textContent = 'Edit Goal';
+  document.getElementById('goalName').value = g.name;
+  document.getElementById('goalCurrent').value = (g.currentCentavos / 100).toFixed(2);
+  document.getElementById('goalTarget').value = (g.targetCentavos / 100).toFixed(2);
+  openModal('modalGoal');
+};
 window.deleteRec = async (id) => {
   state.recurring = state.recurring.filter((r) => r.id !== id);
   await saveState(); render();
@@ -880,12 +894,32 @@ document.getElementById('btnAdjustBal').onclick = async () => {
   await saveState(); render();
 };
 
-document.getElementById('btnAddGoal').onclick = () => openModal('modalGoal');
+document.getElementById('btnAddGoal').onclick = () => {
+  editingGoalId = null;
+  document.getElementById('modalGoalTitle').textContent = 'New Big Goal';
+  document.getElementById('goalName').value = '';
+  document.getElementById('goalCurrent').value = '0';
+  document.getElementById('goalTarget').value = '';
+  openModal('modalGoal');
+};
+
 document.getElementById('btnSaveGoal').onclick = async () => {
   const name = document.getElementById('goalName').value.trim();
+  const currentCentavos = toCentavos(document.getElementById('goalCurrent').value);
   const targetCentavos = toCentavos(document.getElementById('goalTarget').value);
   if (!name || targetCentavos <= 0) return alert('Enter a goal name and target.');
-  state.goals.push({ id: 'g_' + Date.now(), name, currentCentavos: toCentavos(document.getElementById('goalCurrent').value), targetCentavos });
+
+  if (editingGoalId) {
+    const g = state.goals.find((x) => x.id === editingGoalId);
+    if (g) {
+      g.name = name;
+      g.currentCentavos = currentCentavos;
+      g.targetCentavos = targetCentavos;
+    }
+    editingGoalId = null;
+  } else {
+    state.goals.push({ id: 'g_' + Date.now(), name, currentCentavos, targetCentavos });
+  }
   closeModal('modalGoal');
   await saveState(); render();
 };
@@ -969,4 +1003,9 @@ document.getElementById('btnClearData').onclick = async () => {
 })();
 </script>
 </body>
-</html>
+</html>'''
+
+with open('index.html', 'w', encoding='utf-8') as f:
+    f.write(html_content)
+
+print("Successfully generated index.html!")
