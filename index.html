@@ -1,0 +1,920 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>PesoFlow • Big-Picture Tracker</title>
+  <link rel="manifest" href="./manifest.webmanifest" />
+  <meta name="theme-color" content="#10b981" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.4/dist/chart.umd.min.js"></script>
+  <style>
+    :root {
+      --bg: #f4f7f6;
+      --surface: #ffffff;
+      --text: #0f172a;
+      --muted: #64748b;
+      --border: #e2e8f0;
+      --primary: #10b981;
+      --primary-dark: #059669;
+      --danger: #ef4444;
+      --warning: #f59e0b;
+      --blue: #3b82f6;
+      --shadow: 0 2px 10px rgba(15, 23, 42, 0.05);
+      --radius: 16px;
+    }
+    [data-theme="dark"] {
+      --bg: #0f172a;
+      --surface: #1e293b;
+      --text: #f8fafc;
+      --muted: #94a3b8;
+      --border: #334155;
+      --shadow: 0 2px 12px rgba(0, 0, 0, 0.25);
+    }
+    * { box-sizing: border-box; margin: 0; padding: 0; font-family: system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif; }
+    body { background: var(--bg); color: var(--text); padding-bottom: 90px; transition: background 0.2s, color 0.2s; }
+    .container { max-width: 1120px; margin: 0 auto; padding: 16px; }
+    
+    /* Privacy Blur */
+    body.privacy-blur .money { filter: blur(7px); user-select: none; transition: filter 0.2s; }
+    .money { transition: filter 0.2s; }
+
+    /* Header */
+    header {
+      background: var(--surface); border-bottom: 1px solid var(--border);
+      position: sticky; top: 0; z-index: 20; padding: 12px 16px;
+    }
+    .header-inner { max-width: 1120px; margin: 0 auto; display: flex; align-items: center; justify-content: space-between; gap: 12px; }
+    .brand { display: flex; align-items: center; gap: 10px; font-weight: 700; font-size: 1.05rem; }
+    .brand-icon { width: 32px; height: 32px; background: var(--primary); color: #fff; border-radius: 9px; display: grid; place-items: center; font-weight: 800; }
+    .header-actions { display: flex; align-items: center; gap: 8px; }
+    .icon-btn {
+      background: var(--bg); border: 1px solid var(--border); color: var(--text);
+      border-radius: 10px; padding: 7px 10px; cursor: pointer; font-size: 0.9rem; display: flex; align-items: center; gap: 5px;
+    }
+    .btn-primary {
+      background: var(--primary); color: #fff; border: none; border-radius: 10px;
+      padding: 8px 14px; font-weight: 600; cursor: pointer; font-size: 0.9rem;
+    }
+    .btn-primary:hover { background: var(--primary-dark); }
+    .btn-secondary {
+      background: var(--bg); color: var(--text); border: 1px solid var(--border);
+      border-radius: 10px; padding: 8px 14px; font-weight: 600; cursor: pointer; font-size: 0.85rem;
+    }
+    .btn-danger {
+      background: #fee2e2; color: #b91c1c; border: none;
+      border-radius: 10px; padding: 8px 12px; font-weight: 600; cursor: pointer; font-size: 0.85rem;
+    }
+
+    /* Grid & Cards */
+    .grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 16px; margin-bottom: 16px; }
+    .grid-2 { display: grid; grid-template-columns: 1.2fr 1fr; gap: 16px; margin-bottom: 16px; }
+    .card { background: var(--surface); border-radius: var(--radius); padding: 18px; box-shadow: var(--shadow); border: 1px solid var(--border); }
+    .card-title { font-size: 0.82rem; font-weight: 600; color: var(--muted); text-transform: uppercase; letter-spacing: 0.04em; margin-bottom: 10px; display: flex; justify-content: space-between; align-items: center; }
+    .big-num { font-size: 1.9rem; font-weight: 800; letter-spacing: -0.02em; margin-bottom: 10px; }
+    .wallets-row { display: flex; gap: 10px; flex-wrap: wrap; }
+    .wallet-pill { flex: 1; min-width: 110px; background: var(--bg); border: 1px solid var(--border); border-radius: 12px; padding: 9px 12px; }
+    .wallet-pill small { display: block; color: var(--muted); font-size: 0.75rem; }
+    .wallet-pill strong { font-size: 0.95rem; }
+
+    .flow-pair { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin-bottom: 12px; }
+    .flow-box { padding: 10px 12px; border-radius: 12px; }
+    .flow-in { background: rgba(16, 185, 129, 0.12); color: #047857; }
+    .flow-out { background: rgba(239, 68, 68, 0.12); color: #b91c1c; }
+    [data-theme="dark"] .flow-in { color: #34d399; }
+    [data-theme="dark"] .flow-out { color: #f87171; }
+    .flow-box small { display: block; font-size: 0.75rem; opacity: 0.85; }
+    .flow-box strong { font-size: 1.1rem; }
+
+    /* Progress Bars */
+    .progress-wrap { margin-bottom: 12px; }
+    .progress-head { display: flex; justify-content: space-between; font-size: 0.85rem; margin-bottom: 5px; font-weight: 500; }
+    .progress-bar { height: 9px; background: var(--bg); border-radius: 99px; overflow: hidden; border: 1px solid var(--border); }
+    .progress-fill { height: 100%; background: var(--primary); border-radius: 99px; transition: width 0.3s; }
+    .progress-fill.blue { background: var(--blue); }
+    .progress-fill.warn { background: var(--warning); }
+    .progress-fill.danger { background: var(--danger); }
+
+    /* Activity List */
+    .tx-list { display: flex; flex-direction: column; gap: 8px; max-height: 360px; overflow-y: auto; }
+    .tx-item {
+      display: flex; justify-content: space-between; align-items: center; padding: 10px 12px;
+      background: var(--bg); border-radius: 12px; border: 1px solid var(--border); gap: 10px;
+    }
+    .tx-info strong { display: block; font-size: 0.9rem; }
+    .tx-info small { color: var(--muted); font-size: 0.75rem; }
+    .tx-amt { text-align: right; font-weight: 700; font-size: 0.95rem; white-space: nowrap; }
+    .tx-amt.income { color: var(--primary-dark); }
+    .tx-amt.expense { color: var(--danger); }
+    .tx-amt.transfer { color: var(--blue); }
+    [data-theme="dark"] .tx-amt.income { color: #34d399; }
+    .del-btn { background: none; border: none; color: var(--muted); cursor: pointer; font-size: 1rem; padding: 4px; }
+    .del-btn:hover { color: var(--danger); }
+
+    /* Views & Nav */
+    .view { display: none; }
+    .view.active { display: block; }
+    .bottom-nav {
+      position: fixed; bottom: 0; left: 0; right: 0; background: var(--surface);
+      border-top: 1px solid var(--border); display: flex; justify-content: space-around; align-items: center;
+      padding: 8px 10px calc(8px + env(safe-area-inset-bottom)); z-index: 30;
+    }
+    .nav-btn {
+      background: none; border: none; color: var(--muted); font-size: 0.72rem; font-weight: 600;
+      display: flex; flex-direction: column; align-items: center; gap: 3px; cursor: pointer; padding: 4px 10px;
+    }
+    .nav-btn.active { color: var(--primary); }
+    .nav-btn span.ico { font-size: 1.25rem; }
+    .fab {
+      background: var(--primary); color: #fff; border: none; width: 48px; height: 48px;
+      border-radius: 50%; font-size: 1.6rem; display: grid; place-items: center; cursor: pointer;
+      box-shadow: 0 4px 12px rgba(16, 185, 129, 0.4); margin-top: -18px;
+    }
+
+    /* Modals */
+    .modal-backdrop {
+      position: fixed; inset: 0; background: rgba(15, 23, 42, 0.55); display: none;
+      align-items: center; justify-content: center; padding: 16px; z-index: 50;
+    }
+    .modal-backdrop.open { display: flex; }
+    .modal {
+      background: var(--surface); border-radius: var(--radius); padding: 20px; width: 100%; max-width: 420px;
+      box-shadow: 0 12px 30px rgba(0,0,0,0.2); border: 1px solid var(--border);
+    }
+    .modal h3 { margin-bottom: 14px; font-size: 1.1rem; }
+    .field { margin-bottom: 12px; }
+    .field label { display: block; font-size: 0.8rem; font-weight: 600; color: var(--muted); margin-bottom: 4px; }
+    .field input, .field select {
+      width: 100%; padding: 9px 11px; border-radius: 10px; border: 1px solid var(--border);
+      background: var(--bg); color: var(--text); font-size: 0.95rem;
+    }
+    .modal-actions { display: flex; justify-content: flex-end; gap: 8px; margin-top: 16px; }
+    .chart-box { position: relative; height: 220px; width: 100%; }
+    .filter-row { display: flex; gap: 8px; margin-bottom: 12px; flex-wrap: wrap; }
+    .filter-row input, .filter-row select { flex: 1; min-width: 130px; padding: 8px 10px; border-radius: 10px; border: 1px solid var(--border); background: var(--bg); color: var(--text); }
+
+    @media (max-width: 860px) {
+      .grid, .grid-2 { grid-template-columns: 1fr; }
+      .desktop-only { display: none; }
+    }
+    @media (min-width: 861px) {
+      body { padding-bottom: 24px; }
+      .bottom-nav { position: static; max-width: 1120px; margin: 12px auto 0; border-radius: 14px; border: 1px solid var(--border); }
+      .fab { display: none; }
+    }
+  </style>
+</head>
+<body>
+
+<header>
+  <div class="header-inner">
+    <div class="brand">
+      <div class="brand-icon">₱</div>
+      <span>PesoFlow <small style="font-weight:400; color:var(--muted);">Big Picture</small></span>
+    </div>
+    <div class="header-actions">
+      <button class="icon-btn" id="btnPrivacy" title="Blur balances">👁️ <span class="desktop-only">Privacy</span></button>
+      <button class="icon-btn" id="btnTheme" title="Toggle Dark/Light mode">🌓</button>
+      <button class="btn-primary desktop-only" id="btnQuickAddDesktop">+ Add Entry</button>
+    </div>
+  </div>
+</header>
+
+<nav class="bottom-nav">
+  <button class="nav-btn active" data-view="home"><span class="ico">🏠</span>Home</button>
+  <button class="nav-btn" data-view="trends"><span class="ico">📊</span>Trends</button>
+  <button class="fab" id="btnQuickAddMobile" title="Add entry">+</button>
+  <button class="nav-btn" data-view="goals"><span class="ico">🎯</span>Goals</button>
+  <button class="nav-btn" data-view="settings"><span class="ico">⚙️</span>Settings</button>
+</nav>
+
+<main class="container">
+  <!-- HOME VIEW -->
+  <section id="view-home" class="view active">
+    <div class="grid">
+      <!-- Money Available Now -->
+      <div class="card">
+        <div class="card-title">
+          <span>Money Available Now</span>
+          <button class="btn-secondary" style="padding:3px 8px; font-size:0.75rem;" id="btnAdjustBal">Adjust</button>
+        </div>
+        <div class="big-num money" id="totalBalance">₱0.00</div>
+        <div class="wallets-row" id="walletsSummary"></div>
+      </div>
+
+      <!-- This Week's Big Picture -->
+      <div class="card">
+        <div class="card-title">
+          <span>This Week (Mon–Sun)</span>
+          <span id="weekNetLabel" style="font-weight:700;"></span>
+        </div>
+        <div class="flow-pair">
+          <div class="flow-box flow-in">
+            <small>Income</small>
+            <strong class="money" id="weekIncome">₱0.00</strong>
+          </div>
+          <div class="flow-box flow-out">
+            <small>Expenses</small>
+            <strong class="money" id="weekExpense">₱0.00</strong>
+          </div>
+        </div>
+        <div class="progress-wrap" style="margin-bottom:0;">
+          <div class="progress-head">
+            <span>Weekly Baseline</span>
+            <span class="money" id="weekBaselineText">₱0 / ₱0</span>
+          </div>
+          <div class="progress-bar"><div class="progress-fill" id="weekBaselineBar" style="width:0%"></div></div>
+        </div>
+      </div>
+
+      <!-- Reserved / Goals Summary -->
+      <div class="card">
+        <div class="card-title">
+          <span>Reserved / Big Goals</span>
+          <span style="font-size:0.75rem; color:var(--primary);" class="money" id="unreservedText"></span>
+        </div>
+        <div id="homeGoalsList"></div>
+      </div>
+    </div>
+
+    <div class="grid-2">
+      <div class="card">
+        <div class="card-title">Weekly Spending Trends (Last 4 Weeks)</div>
+        <div class="chart-box"><canvas id="weeklyChart"></canvas></div>
+      </div>
+      <div class="card">
+        <div class="card-title">Where It Went (4 Simple Buckets)</div>
+        <div class="chart-box"><canvas id="bucketChart"></canvas></div>
+      </div>
+    </div>
+
+    <div class="card">
+      <div class="card-title">
+        <span>Recent Activity</span>
+        <span style="font-size:0.75rem; font-weight:400;" id="txCountLabel">0 entries</span>
+      </div>
+      <div class="filter-row">
+        <input type="text" id="searchInput" placeholder="Search notes or bucket..." />
+        <select id="filterBucket">
+          <option value="all">All Buckets</option>
+          <option value="Essentials">Essentials</option>
+          <option value="Wants">Wants & Fun</option>
+          <option value="Savings">Savings / Reserve</option>
+          <option value="Income">Income / Salary</option>
+          <option value="Transfer">Transfer</option>
+        </select>
+      </div>
+      <div class="tx-list" id="txList"></div>
+    </div>
+  </section>
+
+  <!-- TRENDS VIEW -->
+  <section id="view-trends" class="view">
+    <div class="grid-2">
+      <div class="card">
+        <div class="card-title">Income vs. Expenses (Last 4 Weeks)</div>
+        <div class="chart-box" style="height:280px;"><canvas id="trendsCompareChart"></canvas></div>
+      </div>
+      <div class="card">
+        <div class="card-title">Bucket Breakdown (All Recorded Expenses)</div>
+        <div id="bucketBreakdownList"></div>
+      </div>
+    </div>
+  </section>
+
+  <!-- GOALS & RECURRING VIEW -->
+  <section id="view-goals" class="view">
+    <div class="grid-2">
+      <div class="card">
+        <div class="card-title">
+          <span>Big Purchase Goals</span>
+          <button class="btn-primary" style="padding:4px 10px; font-size:0.8rem;" id="btnAddGoal">+ New Goal</button>
+        </div>
+        <div id="goalsFullList"></div>
+      </div>
+
+      <div class="card">
+        <div class="card-title">
+          <span>Fixed Monthly Bills (Auto-Log)</span>
+          <button class="btn-primary" style="padding:4px 10px; font-size:0.8rem;" id="btnAddRecurring">+ New Bill</button>
+        </div>
+        <p style="font-size:0.8rem; color:var(--muted); margin-bottom:12px;">
+          Auto-logs at most once per month using <code>lastLoggedPeriod</code> so reopening the app never duplicates a bill.
+        </p>
+        <div id="recurringList"></div>
+      </div>
+    </div>
+  </section>
+
+  <!-- SETTINGS VIEW -->
+  <section id="view-settings" class="view">
+    <div class="grid-2">
+      <div class="card">
+        <div class="card-title">Preferences</div>
+        <div class="field">
+          <label>Currency Symbol</label>
+          <select id="settingCurrency">
+            <option value="₱">PHP (₱)</option>
+            <option value="$">USD ($)</option>
+            <option value="€">EUR (€)</option>
+            <option value="¥">JPY (¥)</option>
+          </select>
+        </div>
+        <div class="field">
+          <label>Weekly Spending Baseline (whole amount)</label>
+          <input type="number" id="settingWeeklyBaseline" min="0" step="100" />
+        </div>
+        <button class="btn-primary" id="btnSaveSettings">Save Preferences</button>
+      </div>
+
+      <div class="card">
+        <div class="card-title">Backup, Sync & Data Safety</div>
+        <p style="font-size:0.82rem; color:var(--muted); margin-bottom:12px;">
+          Your data stays privately in this browser's <strong>IndexedDB</strong>. Export JSON to move between PC and phone.
+        </p>
+        <div style="display:flex; flex-wrap:wrap; gap:8px; margin-bottom:12px;">
+          <button class="btn-secondary" id="btnExportJSON">Export JSON Backup</button>
+          <button class="btn-secondary" id="btnExportCSV">Export CSV</button>
+          <label class="btn-secondary" style="cursor:pointer;">
+            Import JSON
+            <input type="file" id="importJSONInput" accept=".json" style="display:none;" />
+          </label>
+        </div>
+        <button class="btn-danger" id="btnClearData">Clear All Sample/User Data</button>
+      </div>
+    </div>
+  </section>
+</main>
+
+<!-- ADD TRANSACTION MODAL -->
+<div class="modal-backdrop" id="modalTx">
+  <div class="modal">
+    <h3>Add Entry</h3>
+    <div class="field">
+      <label>Type</label>
+      <select id="txType">
+        <option value="expense">Expense</option>
+        <option value="income">Income</option>
+        <option value="transfer">Transfer (Excluded from Income/Expense)</option>
+      </select>
+    </div>
+    <div class="field">
+      <label>Amount (<span class="cur-sym">₱</span>)</label>
+      <input type="number" id="txAmount" step="0.01" min="0.01" placeholder="e.g. 185.50" />
+    </div>
+    <div class="field" id="txBucketWrap">
+      <label>Bucket</label>
+      <select id="txBucket">
+        <option value="Essentials">Essentials (Rent, Bills, Grocery)</option>
+        <option value="Wants">Wants & Fun (Dining, Leisure)</option>
+        <option value="Savings">Savings / Reserve</option>
+      </select>
+    </div>
+    <div class="field">
+      <label id="txWalletLabel">Wallet</label>
+      <select id="txWallet">
+        <option value="Bank / Savings">Bank / Savings</option>
+        <option value="Cash & E-Wallet">Cash & E-Wallet</option>
+      </select>
+    </div>
+    <div class="field" id="txToWalletWrap" style="display:none;">
+      <label>To Wallet</label>
+      <select id="txToWallet">
+        <option value="Cash & E-Wallet">Cash & E-Wallet</option>
+        <option value="Bank / Savings">Bank / Savings</option>
+      </select>
+    </div>
+    <div class="field">
+      <label>Date</label>
+      <input type="date" id="txDate" />
+    </div>
+    <div class="field">
+      <label>Note (Optional)</label>
+      <input type="text" id="txNote" placeholder="e.g. Weekly groceries" />
+    </div>
+    <div class="modal-actions">
+      <button class="btn-secondary" data-close="modalTx">Cancel</button>
+      <button class="btn-primary" id="btnSaveTx">Save Entry</button>
+    </div>
+  </div>
+</div>
+
+<!-- ADD GOAL MODAL -->
+<div class="modal-backdrop" id="modalGoal">
+  <div class="modal">
+    <h3>New Big Goal</h3>
+    <div class="field"><label>Goal Name</label><input type="text" id="goalName" placeholder="e.g. Emergency Fund" /></div>
+    <div class="field"><label>Saved So Far (<span class="cur-sym">₱</span>)</label><input type="number" id="goalCurrent" step="0.01" min="0" value="0" /></div>
+    <div class="field"><label>Target Amount (<span class="cur-sym">₱</span>)</label><input type="number" id="goalTarget" step="0.01" min="1" placeholder="e.g. 25000" /></div>
+    <div class="modal-actions">
+      <button class="btn-secondary" data-close="modalGoal">Cancel</button>
+      <button class="btn-primary" id="btnSaveGoal">Save Goal</button>
+    </div>
+  </div>
+</div>
+
+<!-- ADD RECURRING BILL MODAL -->
+<div class="modal-backdrop" id="modalRec">
+  <div class="modal">
+    <h3>New Fixed Monthly Bill</h3>
+    <div class="field"><label>Bill Name</label><input type="text" id="recName" placeholder="e.g. Internet Bill" /></div>
+    <div class="field"><label>Amount (<span class="cur-sym">₱</span>)</label><input type="number" id="recAmount" step="0.01" min="1" /></div>
+    <div class="field">
+      <label>Bucket</label>
+      <select id="recBucket">
+        <option value="Essentials">Essentials</option>
+        <option value="Wants">Wants & Fun</option>
+        <option value="Savings">Savings / Reserve</option>
+      </select>
+    </div>
+    <div class="field">
+      <label>Wallet</label>
+      <select id="recWallet">
+        <option value="Bank / Savings">Bank / Savings</option>
+        <option value="Cash & E-Wallet">Cash & E-Wallet</option>
+      </select>
+    </div>
+    <div class="modal-actions">
+      <button class="btn-secondary" data-close="modalRec">Cancel</button>
+      <button class="btn-primary" id="btnSaveRec">Save Bill</button>
+    </div>
+  </div>
+</div>
+
+<script>
+/* ---------- 1. Money Helpers (Integer Centavos) ---------- */
+const toCentavos = (val) => Math.round((parseFloat(val) || 0) * 100);
+const fmtMoney = (centavos, sym) => {
+  const s = sym || state.settings.currency || '₱';
+  const abs = (Math.abs(centavos) / 100).toLocaleString('en-PH', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+  return `${centavos < 0 ? '-' : ''}${s}${abs}`;
+};
+const currentPeriod = () => new Date().toISOString().slice(0, 7); // YYYY-MM
+const todayStr = () => new Date().toISOString().slice(0, 10);
+
+/* ---------- 2. IndexedDB Storage ---------- */
+const DB_NAME = 'PesoFlowDB';
+const DB_VERSION = 1;
+const STORE = 'appState';
+
+function openDB() {
+  return new Promise((resolve, reject) => {
+    const req = indexedDB.open(DB_NAME, DB_VERSION);
+    req.onupgradeneeded = () => req.result.createObjectStore(STORE);
+    req.onsuccess = () => resolve(req.result);
+    req.onerror = () => reject(req.error);
+  });
+}
+async function loadState() {
+  const db = await openDB();
+  return new Promise((resolve) => {
+    const tx = db.transaction(STORE, 'readonly');
+    const req = tx.objectStore(STORE).get('main');
+    req.onsuccess = () => resolve(req.result || null);
+    req.onerror = () => resolve(null);
+  });
+}
+async function saveState() {
+  const db = await openDB();
+  return new Promise((resolve, reject) => {
+    const tx = db.transaction(STORE, 'readwrite');
+    tx.objectStore(STORE).put(state, 'main');
+    tx.oncomplete = () => resolve();
+    tx.onerror = () => reject(tx.error);
+  });
+}
+
+function getDefaultState() {
+  const d = (offsetDays) => {
+    const dt = new Date();
+    dt.setDate(dt.getDate() - offsetDays);
+    return dt.toISOString().slice(0, 10);
+  };
+  return {
+    settings: { currency: '₱', weeklyBaselineCentavos: 750000, theme: 'light' },
+    transactions: [
+      { id: 's1', type: 'income', amountCentavos: 3200000, bucket: 'Income', wallet: 'Bank / Savings', date: d(10), note: 'Opening Bank Balance' },
+      { id: 's2', type: 'income', amountCentavos: 1500000, bucket: 'Income', wallet: 'Cash & E-Wallet', date: d(3), note: 'Payday / Income' },
+      { id: 's3', type: 'expense', amountCentavos: 185000, bucket: 'Essentials', wallet: 'Cash & E-Wallet', date: d(2), note: 'Weekly Groceries' },
+      { id: 's4', type: 'expense', amountCentavos: 95000, bucket: 'Wants', wallet: 'Cash & E-Wallet', date: d(1), note: 'Weekend Dinner' },
+      { id: 's5', type: 'expense', amountCentavos: 40000, bucket: 'Essentials', wallet: 'Cash & E-Wallet', date: d(0), note: 'Transport' },
+      { id: 's6', type: 'transfer', amountCentavos: 200000, bucket: 'Transfer', wallet: 'Bank / Savings', toWallet: 'Cash & E-Wallet', date: d(1), note: 'Top up e-wallet' }
+    ],
+    goals: [
+      { id: 'g1', name: 'Emergency Fund', currentCentavos: 1800000, targetCentavos: 2500000 },
+      { id: 'g2', name: 'Gadget / Trip', currentCentavos: 500000, targetCentavos: 1500000 }
+    ],
+    recurring: [
+      { id: 'r1', name: 'Internet Bill', amountCentavos: 150000, bucket: 'Essentials', wallet: 'Bank / Savings', lastLoggedPeriod: currentPeriod() }
+    ]
+  };
+}
+
+let state = getDefaultState();
+let charts = {};
+
+/* ---------- 3. Idempotent Recurring Auto-Logger ---------- */
+async function processRecurring() {
+  const period = currentPeriod();
+  let changed = false;
+  state.recurring.forEach((r) => {
+    if (r.lastLoggedPeriod !== period) {
+      state.transactions.unshift({
+        id: 'rec_' + r.id + '_' + period,
+        type: 'expense',
+        amountCentavos: r.amountCentavos,
+        bucket: r.bucket,
+        wallet: r.wallet,
+        date: todayStr(),
+        note: `${r.name} (Auto-Bill)`
+      });
+      r.lastLoggedPeriod = period;
+      changed = true;
+    }
+  });
+  if (changed) await saveState();
+}
+
+/* ---------- 4. Calculations ---------- */
+function getWalletBalances() {
+  const bal = { 'Bank / Savings': 0, 'Cash & E-Wallet': 0 };
+  state.transactions.forEach((t) => {
+    if (t.type === 'income') bal[t.wallet] = (bal[t.wallet] || 0) + t.amountCentavos;
+    else if (t.type === 'expense') bal[t.wallet] = (bal[t.wallet] || 0) - t.amountCentavos;
+    else if (t.type === 'transfer') {
+      bal[t.wallet] = (bal[t.wallet] || 0) - t.amountCentavos;
+      if (t.toWallet) bal[t.toWallet] = (bal[t.toWallet] || 0) + t.amountCentavos;
+    }
+  });
+  return bal;
+}
+
+function getMonday(d) {
+  const dt = new Date(d);
+  const day = dt.getDay() || 7;
+  dt.setHours(0, 0, 0, 0);
+  dt.setDate(dt.getDate() - day + 1);
+  return dt;
+}
+
+function getLast4WeeksData() {
+  const nowMon = getMonday(new Date());
+  const weeks = [];
+  for (let i = 3; i >= 0; i--) {
+    const start = new Date(nowMon);
+    start.setDate(start.getDate() - i * 7);
+    const end = new Date(start);
+    end.setDate(end.getDate() + 6);
+    end.setHours(23, 59, 59, 999);
+    const label = i === 0 ? 'This Week' : `Week -${i}`;
+    let income = 0, expense = 0;
+    state.transactions.forEach((t) => {
+      const td = new Date(t.date + 'T12:00:00');
+      if (td >= start && td <= end) {
+        if (t.type === 'income') income += t.amountCentavos;
+        else if (t.type === 'expense') expense += t.amountCentavos;
+      }
+    });
+    weeks.push({ label, income, expense });
+  }
+  return weeks;
+}
+
+/* ---------- 5. Render ---------- */
+function render() {
+  document.documentElement.setAttribute('data-theme', state.settings.theme || 'light');
+  document.querySelectorAll('.cur-sym').forEach((el) => (el.textContent = state.settings.currency));
+
+  // Wallets & Net Balance
+  const wallets = getWalletBalances();
+  const total = Object.values(wallets).reduce((a, b) => a + b, 0);
+  document.getElementById('totalBalance').textContent = fmtMoney(total);
+  document.getElementById('walletsSummary').innerHTML = Object.entries(wallets)
+    .map(([name, amt]) => `<div class="wallet-pill"><small>${name}</small><strong class="money">${fmtMoney(amt)}</strong></div>`)
+    .join('');
+
+  // Weekly Flow
+  const weeks = getLast4WeeksData();
+  const curr = weeks[3];
+  document.getElementById('weekIncome').textContent = fmtMoney(curr.income);
+  document.getElementById('weekExpense').textContent = fmtMoney(curr.expense);
+  const net = curr.income - curr.expense;
+  document.getElementById('weekNetLabel').textContent = `${net >= 0 ? '+' : ''}${fmtMoney(net)}`;
+  document.getElementById('weekNetLabel').style.color = net >= 0 ? 'var(--primary)' : 'var(--danger)';
+
+  const base = state.settings.weeklyBaselineCentavos || 1;
+  const pct = Math.min(100, Math.round((curr.expense / base) * 100));
+  document.getElementById('weekBaselineText').textContent = `${fmtMoney(curr.expense)} / ${fmtMoney(base)}`;
+  const bar = document.getElementById('weekBaselineBar');
+  bar.style.width = `${pct}%`;
+  bar.className = 'progress-fill ' + (pct >= 100 ? 'danger' : pct >= 80 ? 'warn' : '');
+
+  // Goals
+  const reserved = state.goals.reduce((s, g) => s + g.currentCentavos, 0);
+  document.getElementById('unreservedText').textContent = `Unreserved: ${fmtMoney(total - reserved)}`;
+  const goalsHtml = state.goals.map((g) => {
+    const gp = Math.min(100, Math.round((g.currentCentavos / (g.targetCentavos || 1)) * 100));
+    return `
+      <div class="progress-wrap">
+        <div class="progress-head">
+          <span>${g.name}</span>
+          <span class="money">${fmtMoney(g.currentCentavos)} / ${fmtMoney(g.targetCentavos)} (${gp}%)</span>
+        </div>
+        <div class="progress-bar"><div class="progress-fill ${gp < 50 ? 'blue' : ''}" style="width:${gp}%"></div></div>
+      </div>`;
+  }).join('') || '<p style="font-size:0.85rem;color:var(--muted);">No goals yet.</p>';
+  document.getElementById('homeGoalsList').innerHTML = goalsHtml;
+  document.getElementById('goalsFullList').innerHTML = state.goals.map((g) => {
+    const gp = Math.min(100, Math.round((g.currentCentavos / (g.targetCentavos || 1)) * 100));
+    return `
+      <div class="tx-item" style="flex-direction:column; align-items:stretch;">
+        <div class="progress-head">
+          <strong>${g.name}</strong>
+          <span>
+            <span class="money">${fmtMoney(g.currentCentavos)} / ${fmtMoney(g.targetCentavos)}</span>
+            <button class="del-btn" onclick="deleteGoal('${g.id}')">✕</button>
+          </span>
+        </div>
+        <div class="progress-bar"><div class="progress-fill" style="width:${gp}%"></div></div>
+      </div>`;
+  }).join('') || '<p style="font-size:0.85rem;color:var(--muted);">Add a big purchase goal to track.</p>';
+
+  // Recurring Bills
+  document.getElementById('recurringList').innerHTML = state.recurring.map((r) => `
+    <div class="tx-item">
+      <div class="tx-info">
+        <strong>${r.name}</strong>
+        <small>${r.bucket} • ${r.wallet} • Last logged: ${r.lastLoggedPeriod}</small>
+      </div>
+      <div style="display:flex;align-items:center;gap:6px;">
+        <span class="tx-amt expense money">-${fmtMoney(r.amountCentavos)}</span>
+        <button class="del-btn" onclick="deleteRec('${r.id}')">✕</button>
+      </div>
+    </div>`).join('') || '<p style="font-size:0.85rem;color:var(--muted);">No fixed bills set up.</p>';
+
+  // Transactions List
+  const q = document.getElementById('searchInput').value.toLowerCase();
+  const fb = document.getElementById('filterBucket').value;
+  const filtered = state.transactions
+    .filter((t) => (fb === 'all' || t.bucket === fb))
+    .filter((t) => !q || (t.note || '').toLowerCase().includes(q) || t.bucket.toLowerCase().includes(q))
+    .sort((a, b) => b.date.localeCompare(a.date));
+  document.getElementById('txCountLabel').textContent = `${filtered.length} entries`;
+  document.getElementById('txList').innerHTML = filtered.map((t) => {
+    const sign = t.type === 'income' ? '+' : t.type === 'expense' ? '-' : '';
+    const sub = t.type === 'transfer' ? `${t.wallet} → ${t.toWallet}` : `${t.bucket} • ${t.wallet}`;
+    return `
+      <div class="tx-item">
+        <div class="tx-info">
+          <strong>${t.note || t.bucket}</strong>
+          <small>${t.date} • ${sub}</small>
+        </div>
+        <div style="display:flex;align-items:center;gap:6px;">
+          <span class="tx-amt ${t.type} money">${sign}${fmtMoney(t.amountCentavos)}</span>
+          <button class="del-btn" onclick="deleteTx('${t.id}')" title="Delete">✕</button>
+        </div>
+      </div>`;
+  }).join('') || '<p style="font-size:0.85rem;color:var(--muted);padding:12px 0;">No transactions match.</p>';
+
+  // Settings Fields
+  document.getElementById('settingCurrency').value = state.settings.currency;
+  document.getElementById('settingWeeklyBaseline').value = Math.round((state.settings.weeklyBaselineCentavos || 0) / 100);
+
+  renderCharts(weeks);
+}
+
+function renderCharts(weeks) {
+  if (typeof Chart === 'undefined') return;
+  const isDark = state.settings.theme === 'dark';
+  const tickColor = isDark ? '#94a3b8' : '#64748b';
+
+  // Weekly Expense Bar
+  const ctxW = document.getElementById('weeklyChart');
+  if (charts.weekly) charts.weekly.destroy();
+  charts.weekly = new Chart(ctxW, {
+    type: 'bar',
+    data: {
+      labels: weeks.map((w) => w.label),
+      datasets: [{ label: 'Expenses', data: weeks.map((w) => w.expense / 100), backgroundColor: '#10b981', borderRadius: 8 }]
+    },
+    options: { responsive: true, maintainAspectRatio: false, plugins: { legend: { display: false } }, scales: { x: { ticks: { color: tickColor } }, y: { ticks: { color: tickColor } } } }
+  });
+
+  // Bucket Donut
+  const buckets = { Essentials: 0, Wants: 0, Savings: 0 };
+  state.transactions.filter((t) => t.type === 'expense').forEach((t) => {
+    buckets[t.bucket] = (buckets[t.bucket] || 0) + t.amountCentavos;
+  });
+  const ctxB = document.getElementById('bucketChart');
+  if (charts.bucket) charts.bucket.destroy();
+  charts.bucket = new Chart(ctxB, {
+    type: 'doughnut',
+    data: {
+      labels: Object.keys(buckets),
+      datasets: [{ data: Object.values(buckets).map((v) => v / 100), backgroundColor: ['#10b981', '#ef4444', '#f59e0b'] }]
+    },
+    options: { responsive: true, maintainAspectRatio: false, plugins: { legend: { position: 'bottom', labels: { color: tickColor } } } }
+  });
+
+  // Trends Compare
+  const ctxT = document.getElementById('trendsCompareChart');
+  if (charts.trends) charts.trends.destroy();
+  charts.trends = new Chart(ctxT, {
+    type: 'bar',
+    data: {
+      labels: weeks.map((w) => w.label),
+      datasets: [
+        { label: 'Income', data: weeks.map((w) => w.income / 100), backgroundColor: '#10b981', borderRadius: 6 },
+        { label: 'Expenses', data: weeks.map((w) => w.expense / 100), backgroundColor: '#ef4444', borderRadius: 6 }
+      ]
+    },
+    options: { responsive: true, maintainAspectRatio: false, plugins: { legend: { labels: { color: tickColor } } }, scales: { x: { ticks: { color: tickColor } }, y: { ticks: { color: tickColor } } } }
+  });
+
+  // Bucket Breakdown List
+  const totalExp = Object.values(buckets).reduce((a, b) => a + b, 0) || 1;
+  document.getElementById('bucketBreakdownList').innerHTML = Object.entries(buckets).map(([k, v]) => `
+    <div class="progress-wrap">
+      <div class="progress-head"><span>${k}</span><span class="money">${fmtMoney(v)} (${Math.round((v / totalExp) * 100)}%)</span></div>
+      <div class="progress-bar"><div class="progress-fill ${k === 'Wants' ? 'danger' : k === 'Savings' ? 'warn' : ''}" style="width:${Math.round((v / totalExp) * 100)}%"></div></div>
+    </div>`).join('');
+}
+
+/* ---------- 6. Actions & Event Listeners ---------- */
+window.deleteTx = async (id) => {
+  state.transactions = state.transactions.filter((t) => t.id !== id);
+  await saveState(); render();
+};
+window.deleteGoal = async (id) => {
+  state.goals = state.goals.filter((g) => g.id !== id);
+  await saveState(); render();
+};
+window.deleteRec = async (id) => {
+  state.recurring = state.recurring.filter((r) => r.id !== id);
+  await saveState(); render();
+};
+
+const openModal = (id) => document.getElementById(id).classList.add('open');
+const closeModal = (id) => document.getElementById(id).classList.remove('open');
+document.querySelectorAll('[data-close]').forEach((b) => b.onclick = () => closeModal(b.dataset.close));
+
+document.querySelectorAll('.nav-btn[data-view]').forEach((btn) => {
+  btn.onclick = () => {
+    document.querySelectorAll('.nav-btn').forEach((b) => b.classList.remove('active'));
+    btn.classList.add('active');
+    document.querySelectorAll('.view').forEach((v) => v.classList.remove('active'));
+    document.getElementById('view-' + btn.dataset.view).classList.add('active');
+    render();
+  };
+});
+
+document.getElementById('btnPrivacy').onclick = () => document.body.classList.toggle('privacy-blur');
+document.getElementById('btnTheme').onclick = async () => {
+  state.settings.theme = state.settings.theme === 'dark' ? 'light' : 'dark';
+  await saveState(); render();
+};
+
+['btnQuickAddDesktop', 'btnQuickAddMobile'].forEach((id) => {
+  document.getElementById(id).onclick = () => {
+    document.getElementById('txDate').value = todayStr();
+    openModal('modalTx');
+  };
+});
+
+document.getElementById('txType').onchange = (e) => {
+  const isT = e.target.value === 'transfer';
+  const isI = e.target.value === 'income';
+  document.getElementById('txToWalletWrap').style.display = isT ? 'block' : 'none';
+  document.getElementById('txBucketWrap').style.display = (isT || isI) ? 'none' : 'block';
+  document.getElementById('txWalletLabel').textContent = isT ? 'From Wallet' : 'Wallet';
+};
+
+document.getElementById('btnSaveTx').onclick = async () => {
+  const type = document.getElementById('txType').value;
+  const amountCentavos = toCentavos(document.getElementById('txAmount').value);
+  if (amountCentavos <= 0) return alert('Enter a valid amount.');
+  state.transactions.unshift({
+    id: 'tx_' + Date.now(),
+    type,
+    amountCentavos,
+    bucket: type === 'income' ? 'Income' : type === 'transfer' ? 'Transfer' : document.getElementById('txBucket').value,
+    wallet: document.getElementById('txWallet').value,
+    toWallet: type === 'transfer' ? document.getElementById('txToWallet').value : undefined,
+    date: document.getElementById('txDate').value || todayStr(),
+    note: document.getElementById('txNote').value.trim()
+  });
+  document.getElementById('txAmount').value = '';
+  document.getElementById('txNote').value = '';
+  closeModal('modalTx');
+  await saveState(); render();
+};
+
+document.getElementById('btnAdjustBal').onclick = async () => {
+  const cur = getWalletBalances();
+  const total = Object.values(cur).reduce((a, b) => a + b, 0);
+  const input = prompt(`Enter your real total balance (${state.settings.currency}):`, (total / 100).toFixed(2));
+  if (input === null) return;
+  const diff = toCentavos(input) - total;
+  if (diff === 0) return;
+  state.transactions.unshift({
+    id: 'adj_' + Date.now(),
+    type: diff > 0 ? 'income' : 'expense',
+    amountCentavos: Math.abs(diff),
+    bucket: diff > 0 ? 'Income' : 'Essentials',
+    wallet: 'Bank / Savings',
+    date: todayStr(),
+    note: 'Balance Adjustment'
+  });
+  await saveState(); render();
+};
+
+document.getElementById('btnAddGoal').onclick = () => openModal('modalGoal');
+document.getElementById('btnSaveGoal').onclick = async () => {
+  const name = document.getElementById('goalName').value.trim();
+  const targetCentavos = toCentavos(document.getElementById('goalTarget').value);
+  if (!name || targetCentavos <= 0) return alert('Enter a goal name and target.');
+  state.goals.push({ id: 'g_' + Date.now(), name, currentCentavos: toCentavos(document.getElementById('goalCurrent').value), targetCentavos });
+  closeModal('modalGoal');
+  await saveState(); render();
+};
+
+document.getElementById('btnAddRecurring').onclick = () => openModal('modalRec');
+document.getElementById('btnSaveRec').onclick = async () => {
+  const name = document.getElementById('recName').value.trim();
+  const amountCentavos = toCentavos(document.getElementById('recAmount').value);
+  if (!name || amountCentavos <= 0) return alert('Enter a bill name and amount.');
+  state.recurring.push({
+    id: 'r_' + Date.now(), name, amountCentavos,
+    bucket: document.getElementById('recBucket').value,
+    wallet: document.getElementById('recWallet').value,
+    lastLoggedPeriod: currentPeriod()
+  });
+  closeModal('modalRec');
+  await saveState(); render();
+};
+
+document.getElementById('btnSaveSettings').onclick = async () => {
+  state.settings.currency = document.getElementById('settingCurrency').value;
+  state.settings.weeklyBaselineCentavos = toCentavos(document.getElementById('settingWeeklyBaseline').value);
+  await saveState(); render();
+  alert('Preferences saved!');
+};
+
+document.getElementById('searchInput').oninput = render;
+document.getElementById('filterBucket').onchange = render;
+
+// Export / Import
+function download(filename, text, type) {
+  const a = document.createElement('a');
+  a.href = URL.createObjectURL(new Blob([text], { type }));
+  a.download = filename;
+  a.click();
+}
+document.getElementById('btnExportJSON').onclick = () => download(`pesoflow-backup-${todayStr()}.json`, JSON.stringify(state, null, 2), 'application/json');
+document.getElementById('btnExportCSV').onclick = () => {
+  const rows = [['Date', 'Type', 'Bucket', 'Wallet', 'Amount', 'Note']];
+  state.transactions.forEach((t) => rows.push([t.date, t.type, t.bucket, t.wallet, (t.amountCentavos / 100).toFixed(2), `"${(t.note || '').replace(/"/g, '""')}"`]));
+  download(`pesoflow-${todayStr()}.csv`, rows.map((r) => r.join(',')).join('\n'), 'text/csv');
+};
+
+document.getElementById('importJSONInput').onchange = async (e) => {
+  const file = e.target.files[0];
+  if (!file) return;
+  try {
+    const data = JSON.parse(await file.text());
+    if (!Array.isArray(data.transactions) || !data.settings) throw new Error('Invalid schema');
+    const merge = confirm('Click OK to MERGE with existing entries, or Cancel to REPLACE everything with this backup.');
+    if (merge) {
+      const ids = new Set(state.transactions.map((t) => t.id));
+      data.transactions.forEach((t) => { if (!ids.has(t.id)) state.transactions.push(t); });
+    } else {
+      state = data;
+    }
+    await saveState(); render();
+    alert('Backup imported successfully!');
+  } catch (err) {
+    alert('Could not import file: Invalid PesoFlow JSON backup.');
+  }
+  e.target.value = '';
+};
+
+document.getElementById('btnClearData').onclick = async () => {
+  if (!confirm('Are you sure you want to clear all transactions, goals, and bills?')) return;
+  state.transactions = []; state.goals = []; state.recurring = [];
+  await saveState(); render();
+};
+
+/* ---------- 7. Boot ---------- */
+(async () => {
+  const saved = await loadState();
+  if (saved) state = saved;
+  else await saveState();
+  await processRecurring();
+  render();
+  if ('serviceWorker' in navigator) {
+    navigator.serviceWorker.register('./sw.js').catch(() => {});
+  }
+})();
+</script>
+</body>
+</html>
