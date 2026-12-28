@@ -1,4 +1,4 @@
-const CACHE_NAME = 'pesoflow-v4';
+const CACHE_NAME = 'pesoflow-v5';
 const ASSETS = [
   './',
   './index.html',
