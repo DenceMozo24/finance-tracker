@@ -996,8 +996,18 @@ document.getElementById('btnClearData').onclick = async () => {
 /* ---------- 7. Boot ---------- */
 (async () => {
   const saved = await loadState();
-  if (saved) state = saved;
-  else await saveState();
+  if (saved) {
+    state = saved;
+  } else {
+    state = {
+      settings: { currency: '₱', weeklyBaselineCentavos: 750000, theme: 'dark' },
+      transactions: [],
+      goals: [],
+      recurring: []
+    };
+    await saveStateLocalOnly();
+  }
+  await pullFromCloud();
   await processRecurring();
   render();
   if ('serviceWorker' in navigator) {
